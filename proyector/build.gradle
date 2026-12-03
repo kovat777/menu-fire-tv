@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.jose.prisma'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.jose.prisma'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        menu {
+            storeFile file('../app/menu.keystore')
+            storePassword 'menujose'
+            keyAlias 'menu'
+            keyPassword 'menujose'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.menu
+        }
+        debug {
+            signingConfig signingConfigs.menu
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

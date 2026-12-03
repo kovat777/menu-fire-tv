@@ -23,14 +23,20 @@ jobs:
       - name: Build
         run: gradle assembleRelease --no-daemon --stacktrace
       - name: Rename
-        run: cp app/build/outputs/apk/release/app-release.apk MenuJose.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk MenuJose.apk
+          cp proyector/build/outputs/apk/release/proyector-release.apk PrismaProyector.apk
       - uses: actions/upload-artifact@v4
         with:
           name: MenuJose
-          path: MenuJose.apk
+          path: |
+            MenuJose.apk
+            PrismaProyector.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
           name: Menú José v1.${{ github.run_number }}
-          files: MenuJose.apk
+          files: |
+            MenuJose.apk
+            PrismaProyector.apk
           make_latest: true
