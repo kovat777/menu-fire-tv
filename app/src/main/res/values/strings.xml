@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Menú José</string>
+    <string name="service_name">Menú José como inicio</string>
+    <string name="acc_desc">Abre Menú José cada vez que presionas el botón de Inicio del control, en lugar del inicio de Amazon.</string>
+</resources>

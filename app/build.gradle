@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.jose.menu'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.jose.menu'
+        minSdk 22
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        menu {
+            storeFile file('menu.keystore')
+            storePassword 'menujose'
+            keyAlias 'menu'
+            keyPassword 'menujose'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.menu
+        }
+        debug {
+            signingConfig signingConfigs.menu
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
