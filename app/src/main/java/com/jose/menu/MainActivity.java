@@ -79,6 +79,9 @@ public class MainActivity extends Activity {
     private final List<TextView> accentLabels = new ArrayList<>();
     private Theme theme;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private static final long IDLE_MS = 3 * 60_000;
+    private final Runnable idleSaver = () -> startActivity(new Intent(this, CityActivity.class));
+
     private final Runnable themeTick = new Runnable() {
         @Override
         public void run() {
@@ -173,11 +176,24 @@ public class MainActivity extends Activity {
         render(null);
         handler.removeCallbacks(themeTick);
         handler.post(themeTick);
+        resetIdle();
+    }
+
+    private void resetIdle() {
+        handler.removeCallbacks(idleSaver);
+        handler.postDelayed(idleSaver, IDLE_MS);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        resetIdle();
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
     protected void onPause() {
         handler.removeCallbacks(themeTick);
+        handler.removeCallbacks(idleSaver);
         super.onPause();
     }
 
@@ -223,7 +239,10 @@ public class MainActivity extends Activity {
 
         bar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
+        TextView city = pill("Ciudad", v -> startActivity(new Intent(this, CityActivity.class)));
+        bar.addView(city);
         homePill = pill("Amazon", v -> onHomePill());
+        ((LinearLayout.LayoutParams) homePill.getLayoutParams()).leftMargin = px(10);
         bar.addView(homePill);
         TextView settings = pill("Ajustes", v -> safeStart(new Intent(Settings.ACTION_SETTINGS)));
         ((LinearLayout.LayoutParams) settings.getLayoutParams()).leftMargin = px(10);

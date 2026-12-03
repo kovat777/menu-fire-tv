@@ -41,6 +41,24 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".CityActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/AppTheme"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout" />
+
+        <service
+            android:name=".CityDream"
+            android:label="Ciudad de neón"
+            android:exported="true"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".HomeWatcherService"
             android:label="@string/service_name"
