@@ -55,6 +55,12 @@ public class Prisma extends Activity {
     private static final String NAME = "José";
     private static final String PREFS = "prisma";
     private static final int MAX_FAVS = 4;
+    /** Herramientas del sistema que no deben ensuciar la lista (siguen accesibles desde las ventanas). */
+    private static final java.util.Set<String> HIDDEN = new java.util.HashSet<>(Arrays.asList(
+            "de.szalkowski.activitylauncher", "org.fdroid.fdroid",
+            "com.softwinner.tv.factorymenu", "com.softwinner.awsource", "com.android.tv.settings",
+            "com.android.settings", "com.htc.support", "com.hisilicon.explorer",
+            "com.android.documentsui", "com.htc.luminaos", "com.softwinner.awmanager"));
     private static final String[] DEFAULT_FAVS = {
             "com.netflix.mediaclient",
             "com.google.android.youtube.tv",
@@ -157,7 +163,7 @@ public class Prisma extends Activity {
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         // margen seguro: los proyectores recortan un poco los bordes
-        content.setPadding(u(56), u(30), u(56), u(30));
+        content.setPadding(u(64), u(40), u(64), u(44));
         content.setClipChildren(false);
         content.setClipToPadding(false);
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
@@ -224,10 +230,10 @@ public class Prisma extends Activity {
         Object focusTag = f != null ? f.getTag() : null;
         content.removeAllViews();
         content.addView(topBar());
-        if (prefs.getInt("layout", 0) == 0) renderCine();
-        else renderMosaico();
-        content.addView(appsRow());
-        content.addView(hint());
+        // espacio flexible: empuja los favoritos hacia abajo, deja respirar el reloj
+        content.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1f));
+        content.addView(favRow());
+        content.addView(dock());
         if (focusTag != null) {
             View again = content.findViewWithTag(focusTag);
             if (again != null) {
@@ -237,58 +243,96 @@ public class Prisma extends Activity {
         }
         handler.post(() -> {
             View first = content.findViewWithTag("fav0");
-            if (first == null) first = content.findViewWithTag("win0");
+            if (first == null) first = content.findViewWithTag("dock0");
             if (first != null) first.requestFocus();
         });
+    }
+
+    private View favRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setClipChildren(false);
+        List<String> favs = favs();
+        for (int i = 0; i < favs.size(); i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(u(270), u(160));
+            if (i > 0) lp.leftMargin = u(22);
+            row.addView(favCard(favs.get(i), i), lp);
+        }
+        if (favs.isEmpty()) row.addView(emptyFavs(), new LinearLayout.LayoutParams(u(560), u(160)));
+        return row;
+    }
+
+    private View dock() {
+        LinearLayout dock = new LinearLayout(this);
+        dock.setClipChildren(false);
+        String[][] items = {{"⊞", "Apps"}, {"📽", "Proyector"}, {"🎨", "Estilo"}, {"⚙", "Ajustes"}};
+        Runnable[] acts = {this::showDrawer, this::showProjector, this::showStyle, this::showSettings};
+        for (int i = 0; i < items.length; i++) {
+            final Runnable r = acts[i];
+            TextView t = text(items[i][0] + "   " + items[i][1], 16, Color.WHITE, "sans-serif-medium");
+            t.setGravity(Gravity.CENTER);
+            GradientDrawable shape = new GradientDrawable();
+            shape.setColor(0x1FFFFFFF);
+            shape.setCornerRadius(u(30));
+            t.setBackground(shape);
+            t.setPadding(u(26), u(12), u(26), u(12));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            if (i > 0) lp.leftMargin = u(14);
+            t.setTag("dock" + i);
+            focusFx(t, shape, 1.08f);
+            t.setOnFocusChangeListener((x, has) -> {
+                shape.setColor(has ? pal.accent : 0x1FFFFFFF);
+                ((TextView) x).setTextColor(has ? 0xFF0A0A12 : Color.WHITE);
+                x.animate().scaleX(has ? 1.08f : 1f).scaleY(has ? 1.08f : 1f).setDuration(150).start();
+            });
+            t.setOnClickListener(v -> r.run());
+            dock.addView(t, lp);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = u(30);
+        dock.setLayoutParams(lp);
+        return dock;
     }
 
     private View topBar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.BOTTOM);
 
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
-        greeting = text(greetingText(), 17, pal.accent, "sans-serif-medium");
-        greeting.setLetterSpacing(0.06f);
+        greeting = text(greetingText(), 15, pal.accent, "sans-serif-medium");
+        greeting.setLetterSpacing(0.2f);
         left.addView(greeting);
 
         LinearLayout clockRow = new LinearLayout(this);
         clockRow.setGravity(Gravity.BOTTOM);
         TextClock clock = new TextClock(this);
         clock.setFormat12Hour("h:mm");
-        clock.setFormat24Hour("HH:mm");
-        styleText(clock, 56, Color.WHITE, "sans-serif-light");
+        clock.setFormat24Hour("h:mm");
+        styleText(clock, 96, Color.WHITE, "sans-serif-thin");
         clock.setIncludeFontPadding(false);
         clockRow.addView(clock);
         TextClock ampm = new TextClock(this);
         ampm.setFormat12Hour(" a");
-        ampm.setFormat24Hour("");
-        styleText(ampm, 20, 0xAAFFFFFF, "sans-serif-medium");
-        ampm.setPadding(0, 0, 0, u(10));
+        ampm.setFormat24Hour(" a");
+        styleText(ampm, 22, 0x99FFFFFF, "sans-serif-light");
+        ampm.setPadding(0, 0, 0, u(16));
         clockRow.addView(ampm);
         left.addView(clockRow);
 
         TextClock date = new TextClock(this);
-        date.setFormat12Hour("EEEE d 'de' MMMM");
-        date.setFormat24Hour("EEEE d 'de' MMMM");
-        styleText(date, 16, 0xCCFFFFFF, "sans-serif");
+        date.setFormat12Hour("EEEE, d 'de' MMMM");
+        date.setFormat24Hour("EEEE, d 'de' MMMM");
+        styleText(date, 17, 0x99FFFFFF, "sans-serif-light");
         left.addView(date);
         bar.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
 
         LinearLayout chips = new LinearLayout(this);
-        chips.setGravity(Gravity.CENTER_VERTICAL);
-        ramChip = chip("RAM …", 0x33FFFFFF);
-        netChip = chip("Red …", 0x33FFFFFF);
-        TextView styleChip = chip("🎨 " + styleName(), 0x33FFFFFF);
+        chips.setGravity(Gravity.TOP);
+        netChip = chip("…", 0x00FFFFFF);
+        ramChip = chip("…", 0x00FFFFFF);
         chips.addView(netChip);
         chips.addView(ramChip);
-        chips.addView(styleChip);
-        bar.addView(chips);
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = u(18);
-        bar.setLayoutParams(lp);
+        bar.addView(chips, new LinearLayout.LayoutParams(-2, -2));
         updateStatus();
         return bar;
     }
@@ -436,7 +480,7 @@ public class Prisma extends Activity {
         card.addView(label, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 
         card.setTag("fav" + index);
-        focusFx(card, shape, 1.05f);
+        focusFx(card, shape, 1.07f);
         card.setOnClickListener(v -> launch(pkg));
         card.setOnLongClickListener(v -> {
             toggleFav(pkg);
@@ -569,6 +613,9 @@ public class Prisma extends Activity {
 
     private void showSettings() {
         List<Action> list = new ArrayList<>();
+        list.add(new Action("⚡", "Turbo", VIVID[4], null, this::turbo));
+        list.add(new Action("📶", "Wi-Fi", VIVID[2], new Intent(Settings.ACTION_WIFI_SETTINGS), null));
+        list.add(new Action("ᛒ", "Bluetooth", VIVID[1], new Intent(Settings.ACTION_BLUETOOTH_SETTINGS), null));
         list.add(new Action("⚙", "Ajustes", VIVID[5], new Intent(Settings.ACTION_SETTINGS), null));
         list.add(new Action("🤖", "Android", VIVID[2],
                 new Intent(Settings.ACTION_SETTINGS).setPackage("com.android.tv.settings"), null));
@@ -619,14 +666,6 @@ public class Prisma extends Activity {
             colors.addView(styleSwatch(i, Palette.ALL[i].name, Palette.ALL[i], current == i));
         }
         panel.addView(colors);
-
-        panel.addView(smallLabel("Diseño"));
-        LinearLayout layouts = new LinearLayout(this);
-        layouts.setClipChildren(false);
-        int lay = prefs.getInt("layout", 0);
-        layouts.addView(option("🎬  Cine", lay == 0, () -> setPref("layout", 0)));
-        layouts.addView(option("🧱  Mosaico", lay == 1, () -> setPref("layout", 1)));
-        panel.addView(layouts);
 
         panel.addView(smallLabel("Movimiento del fondo"));
         LinearLayout anims = new LinearLayout(this);
@@ -822,7 +861,7 @@ public class Prisma extends Activity {
             Intent i = new Intent(Intent.ACTION_MAIN).addCategory(cat);
             for (ResolveInfo ri : pm.queryIntentActivities(i, 0)) {
                 String pkg = ri.activityInfo.packageName;
-                if (pkg.equals(getPackageName()) || found.containsKey(pkg)) continue;
+                if (pkg.equals(getPackageName()) || found.containsKey(pkg) || HIDDEN.contains(pkg)) continue;
                 App a = new App();
                 a.pkg = pkg;
                 a.label = String.valueOf(ri.loadLabel(pm));
@@ -923,8 +962,8 @@ public class Prisma extends Activity {
     private void updateStatus() {
         if (ramChip == null) return;
         long mb = availMb();
-        ramChip.setText("RAM " + mb + " MB");
-        int c = mb > 300 ? 0xCC00C853 : (mb > 160 ? 0xCCFFA000 : 0xCCFF1744);
+        ramChip.setText(mb + " MB libres");
+        int c = mb > 160 ? 0x1AFFFFFF : 0xCCFF1744;
         ((GradientDrawable) ramChip.getBackground()).setColor(c);
 
         boolean online = false;
@@ -940,7 +979,7 @@ public class Prisma extends Activity {
         } catch (Exception ignored) {
         }
         netChip.setText(online ? (wifi ? "Wi-Fi ✓" : "Red ✓") : "Sin internet");
-        ((GradientDrawable) netChip.getBackground()).setColor(online ? 0x33FFFFFF : 0xCCFF1744);
+        ((GradientDrawable) netChip.getBackground()).setColor(online ? 0x1AFFFFFF : 0xCCFF1744);
     }
 
     private long availMb() {
@@ -952,7 +991,7 @@ public class Prisma extends Activity {
 
     private String greetingText() {
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        String s = h < 12 ? "Buenos días" : (h < 19 ? "Buenas tardes" : "Buenas noches");
+        String s = (h < 5 || h >= 19) ? "Buenas noches" : (h < 12 ? "Buenos días" : "Buenas tardes");
         return s.toUpperCase() + ", " + NAME.toUpperCase();
     }
 

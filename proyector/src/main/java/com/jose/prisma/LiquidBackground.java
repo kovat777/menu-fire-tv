@@ -93,10 +93,10 @@ public class LiquidBackground extends View {
         if (radius <= 0) return;
         for (int i = 0; i < 3; i++) {
             int c = pal.orbs[i];
-            int strong = (c & 0x00FFFFFF) | 0x99000000;
+            int strong = (c & 0x00FFFFFF) | 0x70000000;
             int clear = c & 0x00FFFFFF;
             shaders[i] = new RadialGradient(0, 0, radius,
-                    new int[]{strong, (c & 0x00FFFFFF) | 0x33000000, clear},
+                    new int[]{strong, (c & 0x00FFFFFF) | 0x20000000, clear},
                     new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
         }
     }
