@@ -3,7 +3,6 @@ package com.jose.menu;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
@@ -12,34 +11,30 @@ import android.view.View;
 
 import java.util.Random;
 
-/** Fondo oscuro con luces suaves que se mueven lento y pequeñas partículas. */
+/** Fondo negro profundo con luces suaves (azul noche, champán, ciruela) y polvo dorado. */
 public class AnimatedBackground extends View {
 
-    private static final int BASE = 0xFF050507;
+    private static final int BASE = 0xFF040405;
 
-    // x, y, radio (fracciones de pantalla), velocidad, fase
+    // x, y, radio (fracciones), velocidad, fase
     private final float[][] orbs = {
-            {0.20f, 0.25f, 0.55f, 0.090f, 0.0f},
-            {0.80f, 0.70f, 0.60f, 0.070f, 2.1f},
-            {0.55f, 0.10f, 0.45f, 0.110f, 4.0f},
+            {0.15f, 0.20f, 0.60f, 0.060f, 0.0f},
+            {0.85f, 0.85f, 0.65f, 0.050f, 2.1f},
+            {0.60f, 0.05f, 0.40f, 0.080f, 4.0f},
     };
     private final int[] orbColors = {
-            Color.argb(70, 60, 64, 160),   // índigo
-            Color.argb(50, 30, 120, 140),  // verde azulado
-            Color.argb(45, 110, 50, 150),  // morado
+            Color.argb(60, 22, 34, 78),    // azul noche
+            Color.argb(34, 150, 120, 70),  // champán
+            Color.argb(40, 64, 28, 70),    // ciruela
     };
 
     private final Paint orbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint shadePaint = new Paint();
     private final RadialGradient[] shaders = new RadialGradient[3];
     private final Matrix matrix = new Matrix();
 
-    private static final int DOTS = 45;
-    private final float[] dx = new float[DOTS];
-    private final float[] dy = new float[DOTS];
-    private final float[] ds = new float[DOTS];
-    private final float[] dr = new float[DOTS];
+    private static final int DOTS = 38;
+    private final float[] dx = new float[DOTS], dy = new float[DOTS], ds = new float[DOTS], dr = new float[DOTS];
 
     private float t = 0f;
     private boolean running = false;
@@ -56,29 +51,25 @@ public class AnimatedBackground extends View {
 
     public AnimatedBackground(Context c) {
         super(c);
-        Random r = new Random(7);
+        Random r = new Random(11);
         for (int i = 0; i < DOTS; i++) {
             dx[i] = r.nextFloat();
             dy[i] = r.nextFloat();
-            ds[i] = 0.004f + r.nextFloat() * 0.010f;
-            dr[i] = 0.8f + r.nextFloat() * 1.8f;
+            ds[i] = 0.003f + r.nextFloat() * 0.008f;
+            dr[i] = 0.7f + r.nextFloat() * 1.6f;
         }
-        dotPaint.setColor(Color.WHITE);
+        dotPaint.setColor(0xFFE8D9B5);
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         float big = Math.max(w, h);
         for (int i = 0; i < orbs.length; i++) {
-            float radius = big * orbs[i][2];
             int c = orbColors[i];
-            shaders[i] = new RadialGradient(0, 0, radius,
+            shaders[i] = new RadialGradient(0, 0, big * orbs[i][2],
                     new int[]{c, Color.argb(0, Color.red(c), Color.green(c), Color.blue(c))},
                     null, Shader.TileMode.CLAMP);
         }
-        shadePaint.setShader(new LinearGradient(0, 0, 0, h,
-                new int[]{0x00000000, 0x00000000, 0x99000000},
-                new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
     }
 
     @Override
@@ -89,8 +80,8 @@ public class AnimatedBackground extends View {
 
         for (int i = 0; i < orbs.length; i++) {
             float[] o = orbs[i];
-            float x = w * (o[0] + 0.14f * (float) Math.sin(t * o[3] + o[4]));
-            float y = h * (o[1] + 0.12f * (float) Math.cos(t * o[3] * 0.8f + o[4]));
+            float x = w * (o[0] + 0.12f * (float) Math.sin(t * o[3] + o[4]));
+            float y = h * (o[1] + 0.10f * (float) Math.cos(t * o[3] * 0.8f + o[4]));
             matrix.setTranslate(x, y);
             shaders[i].setLocalMatrix(matrix);
             orbPaint.setShader(shaders[i]);
@@ -100,13 +91,11 @@ public class AnimatedBackground extends View {
         for (int i = 0; i < DOTS; i++) {
             float y = (dy[i] - t * ds[i]) % 1f;
             if (y < 0) y += 1f;
-            float x = dx[i] + 0.01f * (float) Math.sin(t * 0.5f + i);
-            int alpha = (int) (40 + 50 * (0.5f + 0.5f * Math.sin(t * 0.8f + i * 1.7f)));
+            float x = dx[i] + 0.01f * (float) Math.sin(t * 0.4f + i);
+            int alpha = (int) (20 + 45 * (0.5f + 0.5f * Math.sin(t * 0.7f + i * 1.7f)));
             dotPaint.setAlpha(alpha);
             canvas.drawCircle(x * w, y * h, dr[i], dotPaint);
         }
-
-        canvas.drawRect(0, 0, w, h, shadePaint);
     }
 
     @Override
