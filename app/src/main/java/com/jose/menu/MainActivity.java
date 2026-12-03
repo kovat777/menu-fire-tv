@@ -14,6 +14,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -34,7 +36,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -48,8 +49,6 @@ public class MainActivity extends Activity {
     static final String KEY_BYPASS = "bypass";
 
     private static final String NAME = "José";
-    private static final int GOLD = 0xFFD4BF94;
-    private static final int GOLD_DIM = 0x99D4BF94;
     private static final int COLUMNS = 5;
 
     private static final String[] DEFAULT_FAVS = {
@@ -74,7 +73,19 @@ public class MainActivity extends Activity {
     private boolean showingA = true;
     private String backPkg = null;
 
-    private TextView heroTitle, heroSub, greeting, homePill;
+    private TextView heroTitle, heroSub, greeting, subline, homePill;
+    private AnimatedBackground animBg;
+    private View heroLine;
+    private final List<TextView> accentLabels = new ArrayList<>();
+    private Theme theme;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable themeTick = new Runnable() {
+        @Override
+        public void run() {
+            applyTheme();
+            handler.postDelayed(this, 60_000);
+        }
+    };
     private LinearLayout favRow;
     private GridLayout grid;
     private ScrollView scroll;
@@ -93,9 +104,11 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         dp = getResources().getDisplayMetrics().density;
+        theme = Theme.now(NAME);
 
         FrameLayout root = new FrameLayout(this);
-        root.addView(new AnimatedBackground(this), match());
+        animBg = new AnimatedBackground(this);
+        root.addView(animBg, match());
 
         // Fondo con los colores de la app seleccionada (doble capa para desvanecer)
         backA = backdropView();
@@ -156,9 +169,27 @@ public class MainActivity extends Activity {
         super.onResume();
         prefs.edit().putBoolean(KEY_BYPASS, false).apply();
         homePill.setText(isHomeServiceOn() ? "Amazon" : "Activar inicio");
-        greeting.setText(greetingText());
         loadApps();
         render(null);
+        handler.removeCallbacks(themeTick);
+        handler.post(themeTick);
+    }
+
+    @Override
+    protected void onPause() {
+        handler.removeCallbacks(themeTick);
+        super.onPause();
+    }
+
+    /** Aplica los colores, partículas y saludo de este momento del día. */
+    private void applyTheme() {
+        theme = Theme.now(NAME);
+        animBg.setTheme(theme);
+        greeting.setText(theme.greeting);
+        greeting.setTextColor(theme.accent);
+        subline.setText(theme.subline);
+        heroLine.setBackgroundColor(theme.accent);
+        for (TextView t : accentLabels) t.setTextColor(Theme.withAlpha(theme.accent, 0x99));
     }
 
     @Override
@@ -174,12 +205,21 @@ public class MainActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
 
+        LinearLayout greetBox = new LinearLayout(this);
+        greetBox.setOrientation(LinearLayout.VERTICAL);
         greeting = new TextView(this);
-        greeting.setTextColor(GOLD);
+        greeting.setTextColor(theme.accent);
         greeting.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         greeting.setLetterSpacing(0.32f);
         greeting.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        bar.addView(greeting);
+        greetBox.addView(greeting);
+        subline = new TextView(this);
+        subline.setTextColor(0x77FFFFFF);
+        subline.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        subline.setLetterSpacing(0.06f);
+        subline.setPadding(0, px(4), 0, 0);
+        greetBox.addView(subline);
+        bar.addView(greetBox);
 
         bar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
@@ -230,11 +270,11 @@ public class MainActivity extends Activity {
         hero.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h));
         hero.setPadding(px(2), 0, 0, px(22));
 
-        View line = new View(this);
-        line.setBackgroundColor(GOLD);
+        heroLine = new View(this);
+        heroLine.setBackgroundColor(theme.accent);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(px(44), px(2));
         llp.bottomMargin = px(14);
-        hero.addView(line, llp);
+        hero.addView(heroLine, llp);
 
         heroTitle = new TextView(this);
         heroTitle.setTextColor(0xFFFFFFFF);
@@ -287,7 +327,8 @@ public class MainActivity extends Activity {
     private TextView sectionLabel(String s) {
         TextView t = new TextView(this);
         t.setText(s.toUpperCase());
-        t.setTextColor(GOLD_DIM);
+        t.setTextColor(Theme.withAlpha(theme.accent, 0x99));
+        accentLabels.add(t);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         t.setLetterSpacing(0.3f);
         t.setPadding(px(4), px(18), 0, px(4));
@@ -529,7 +570,7 @@ public class MainActivity extends Activity {
             if (has) {
                 v.animate().scaleX(1.12f).scaleY(1.12f).translationZ(px(20))
                         .setDuration(220).setInterpolator(new DecelerateInterpolator(1.6f)).start();
-                ringBg.setStroke(px(2), 0xCCE9DCBF);
+                ringBg.setStroke(px(2), Theme.withAlpha(Theme.lerp(theme.accent, 0xFFFFFFFF, 0.35f), 0xDD));
 
                 sheen.setAlpha(1f);
                 anims[0] = ObjectAnimator.ofFloat(sheen, "translationX", -w / 2f, w * 1.2f);
@@ -640,11 +681,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String greetingText() {
-        int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        String g = h < 12 ? "BUENOS DÍAS" : (h < 19 ? "BUENAS TARDES" : "BUENAS NOCHES");
-        return g + ", " + NAME.toUpperCase();
-    }
 
     private FrameLayout.LayoutParams match() {
         return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
